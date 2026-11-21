@@ -190,6 +190,13 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   这是与 EeveeSpotify 基准一致的取舍：目标是消除推广面，需要订阅时走网页端。
   `trials-facade/start-trial` **不拦**：它只响应用户主动点「开始试用」，
   拦截会破坏正常订阅流程。
+- **Spotify Connect 间歇失败与模块无关的证据**（2026-11-21 桌面版）：模块的
+  `[Rule]`/`[Map Local]`/`[Script]` 没有任何 `connect-state` pattern；同一主机
+  `connect-state/v1/devices` 的 PUT 成功耗时 0.3 秒；失败样本是 `connect-state/v1/cluster/wake-devices`
+  与 `extended-metadata` 的 0 字节、约 10 秒结束，备注多为 `CANCEL`（客户端主动取消），
+  属链路级或客户端行为，不能归因于模块。QUIC 规则用 `REJECT-DROP` 是否加剧该现象**未证实**：
+  实测 `dump recent` 里没有 Spotify 的 QUIC 记录，规则处于不触发状态。复现时按时间窗查
+  `connect-state` 的 notes 再判断。
 - **实现基准**：改 Spotify 模块前先看 `SpotX-Official/SpotX` 与
   `SideloadLabs/EeveeSpotifyReincarnated` 的最新实现，接口、路径、字段名以它们为准。
 - **pathfinder 方案不适用当前桌面版**：SpotX 靠拦截 `api-partner.spotify.com/pathfinder`
