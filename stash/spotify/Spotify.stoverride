@@ -12,54 +12,25 @@ date: 2026-11-21
 openUrl: 'https://open.spotify.com/'
 
 rules:
-  # 必须用域级宽匹配。regional 主机是 guc3-spclient.spotify.com，
-  # DOMAIN-SUFFIX,spclient.spotify.com 因标签边界（- 不是 .）匹配不到它，
-  # 而 QUIC 一旦漏掉就完全绕过 MITM，且没有任何日志可见。
-  # 音频 CDN 在 scdn.co / akamaized.net / spotifycdn.com，不以 spotify.com 结尾，
-  # 这条规则碰不到它们。
   - AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT-DROP
-  # 遥测/网络探测端点：REJECT 即可，REJECT-DROP 直接断连会让客户端反复重试。
-  # pre-matching（Stash 5.0）：DNS 阶段直接返回空应答，连接不会发起；
-  # 目标必须是 REJECT / REJECT-DROP，带 PROTOCOL 的组合规则不适用。
   - DOMAIN,aet.spotify.com,REJECT,pre-matching
 
 http:
   mitm:
-    # 只解密 spclient 系主机。用 *.spotify.com 会把
-    # api/login5/apresolve 等无关域名一起解密，既增加开销又可能影响其它功能。
-    # 三个模式都保留：*.wg 与 *-spclient.wg 是不同标签深度。
     - 'spclient.wg.spotify.com'
     - '*spclient.spotify.com'
     - '*-spclient.wg.spotify.com'
-  # 广告链路兜底拦截：由引擎直接合成响应，不跑脚本。
-  # 覆盖 gabo（音频广告投递/曝光）、pam-view-service（全屏推广页）、
-  # sponsoredplaylist（播放页卡片）、ad-logic/config。
-  # ads/vN/config 不拦：实测回 {} 会让桌面版首页报「出错了」，首页依赖它渲染。
-  # reject-200 回 200 + 0 字节；reject-dict 回 200 + {} + application/json。
-  # 响应形态要和客户端解码方式一致：protobuf 给 0 字节，JSON 给 {}，弄反会抛解码异常。
   url-rewrite:
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:sponsoredplaylist|ad-logic\/v[0-9]+\/config) - reject-200'
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:gabo-receiver-service|pam-view-service) - reject-dict'
-    # CMP 营销消息：9.1.x 起 pendragon FetchMessage 下发全屏接管页与首页 Premium 横幅
-    # （「只需 US$0，即可体验 3 个月」即此类）。reject-200 回 200 + 0 字节 = 没有消息。
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/pendragon\/[^?#]*FetchMessage - reject-200'
-    # 推广报价：客户端据此渲染升级卡片与弹窗，{} 表示无可用报价
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/premium-marketing\/upsellOffer - reject-dict'
-    # 展示广告容器（搜索页、首页卡片）：0 字节 = 无广告可渲染
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/dac\/view\/v1\/ - reject-200'
-    # 开屏广告位
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/ad-on-app-open - reject-200'
-  # 删掉条件请求头。服务器命中 ETag 会返回 304，而 304 没有响应体，
-  # spotify-proto 拿到空 body 只能 passthrough，账号属性永远改不掉。
-  # casita 首页也带上：命中 ETag 回 304 时没有 body，首页脚本拿不到数据只能放行。
   header-rewrite:
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:nebula\/v1\/configuration\/attributes|bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|casita\/v[0-9]+\/home(?:\/[^?]*)?)\/?(?:\?.*)?$ request-del If-None-Match'
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:nebula\/v1\/configuration\/attributes|bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|casita\/v[0-9]+\/home(?:\/[^?]*)?)\/?(?:\?.*)?$ request-del If-Modified-Since'
   script:
-    # 自写脚本，先记录 status / content-type / body 类型，再决定按 protobuf 还是 JSON 过滤。
-    # 判定依据是 script-logs/spotify-home.log 里的 "removed=" 与 "error"。
-    # max-size 必须给足：实测 Stash 5.0 下 0 并不等于不限，>64KB 会被截断，
-    # protobuf 解析直接抛 truncated field。这里用 16MB。
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/casita\/v[0-9]+\/home(?:\/[^?]*)?(?:\?.*)?$'
       name: spotify-home
       type: response
@@ -67,19 +38,13 @@ http:
       binary-mode: true
       max-size: 16777216
       timeout: 15
-    # 广告投递：ads/vN/ads（首页 hpto 等屏幕广告位）、ad-logic/prefetch、
-    # pendragon 消息，都是 JSON 且广告素材放在数组里。清空数组、保留结构。
-    # 不碰 ads/vN/config、ad-logic/vN/config（客户端广告配置）与 gabo 曝光上报。
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:ads\/v[0-9]+\/ads|ad-logic\/prefetch|pendragon)(?:\/[^?]*)?(?:\?.*)?$'
       name: spotify-adclean
       type: response
       require-body: true
       binary-mode: true
-      # ad-logic/prefetch 超过 64KB；实测 0 仍截断（Unterminated string），给 16MB
       max-size: 16777216
       timeout: 10
-    # quicksilver 消息：App 启动/首页触发的全屏推广弹窗（如 Premium 试用促销）由此下发。
-    # 低概率触发、无法随时复现，按结构清空 messages 数组，其余字段保留。
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/quicksilver\/v[0-9]+\/messages'
       name: spotify-quicksilver
       type: response
@@ -87,7 +52,6 @@ http:
       binary-mode: true
       max-size: 16777216
       timeout: 5
-    # browse / scroll 保留尾部可选路径与查询串，别把 $ 卡死在 /browse 上
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/browsita\/v[0-9]+\/browse(?:\/[^?]*)?(?:\?.*)?$'
       name: spotify-search
       type: response
@@ -100,11 +64,6 @@ http:
       require-body: true
       binary-mode: true
       timeout: 10
-    # spotify-proto 内嵌 406KB protobuf schema，WebKit 引擎默认 10 秒跑不完，
-    # 会报 script execution timed out 且只在 Core/logs 里可见。必须给足 30 秒。
-    # 注意不要匹配 remote-config-resolver：桌面版该接口返回 JSON，
-    # proto 按 protobuf 解码会抛 invalid wire type，异常会重置 WebKit 引擎，
-    # 连带让同期 nebula 的脚本跑不掉。
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|nebula\/v1\/configuration\/attributes)\/?(?:\?.*)?$'
       name: spotify-proto
       type: response
@@ -116,9 +75,7 @@ http:
       name: spotify-json
       type: request
       timeout: 10
-# Reukix 的四个脚本锁定到 commit，避免上游改动导致行为漂移。
-# json 锁定到 app2smile 的 commit。改动后需等 interval 到期或重载。
-# 升级方式：改 SHA → 重载 → 确认 script-logs 尾部时间戳更新且无 passthrough / timed out。
+
 script-providers:
   spotify-home:
     url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-home-v1.js

@@ -11,8 +11,6 @@ date: 2026-11-17
 openUrl: 'https://www.xiaohongshu.com/'
 
 rules:
-  # HTTP/3 完全绕过 MITM，不拦 QUIC 的话所有脚本都不会触发。
-  # 必须写注册域 xiaohongshu.com，收窄到子域会因标签边界静默失效。
   - AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT-DROP
 
 http:
@@ -22,16 +20,12 @@ http:
     - rec.xiaohongshu.com
     - so.xiaohongshu.com
     - www.xiaohongshu.com
-  # ── 伪造响应：由引擎直接回，不跑脚本 ──
-  # 水印配置图必须是 1×1 GIF；其余是给客户端的空 JSON 结构。
   url-rewrite:
     - '^https:\/\/ci\.xiaohongshu\.com\/system_config\/watermark - reject-img'
     - '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/surprisebox\/(?:get_style|open|submit_action) - reject-dict'
     - '^https:\/\/www\.xiaohongshu\.com\/api\/marketing\/box\/trigger\? - reject-dict'
     - '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/(?:v2\/guide\/user_banner|v3\/note\/guide) - reject-dict'
     - '^https:\/\/www\.xiaohongshu\.com\/api\/sns\/(?:v1\/ads\/resource|v2\/hey\/\w+\/hey_gallery) - reject-dict'
-  # ── 搜索页推广位：引擎内改 JSON，不再整段解析再序列化 ──
-  # json-replace 只在当前值不是 false/null 时替换，路径缺失时不动，与脚本行为一致。
   body-rewrite:
     - '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/search\/banner_list$ response-json-replace data {}'
     - '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/search\/hot_list$ response-json-replace data.items []'
@@ -39,7 +33,6 @@ http:
     - '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v4\/search\/trending response-json-replace data.queries [] data.hint_word {}'
 
   script:
-    # ── RedPaper：去广告 + 去水印主脚本 ──
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/note\/(?:imagefeed|live_photo\/save)'
       name: redpaper
       type: response
@@ -102,7 +95,6 @@ http:
       timeout: 15
 
 script-providers:
-  # RedPaper_remove_ads.js 锁定 Repcz/Tool 的 commit，避免上游改动导致行为漂移
   redpaper:
     url: https://raw.githubusercontent.com/Repcz/Tool/dab2af5b1c4846332fb99cea0586e8ec7a5a2068/Loon/Script/RedPaper/RedPaper_remove_ads.js
     interval: 86400

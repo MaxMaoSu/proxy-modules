@@ -14,6 +14,8 @@ proxy-modules/
 ```
 
 新增模块：双端都支持的建 `shared/` + `stash/` + `surge/` 三处；只支持 Stash 的建 `shared/` + `stash/` 两处。README 表格加一行。
+**模块文件不写注释**：`.sgmodule` 与 `.stoverride` 里只保留 `#!` 元信息与 `#SUBSCRIBED`，
+结论、原因与实测数据一律记在本文件。
 脚本只写 `$request` / `$response` / `$done` 这套通用 API，两端才能共用。
 **每个模块必须有图标**：图标放 `shared/<模块>/`，Stash 用 `icon: '<raw URL>'`
 （不是 `#!icon`），Surge 用 `#!icon=`，两端指向同一个文件
@@ -131,6 +133,11 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
 
 ## Spotify 专项
 
+- **遥测端点用 `REJECT` 而非 `REJECT-DROP`**：`REJECT-DROP` 直接断连会让客户端反复重试，
+  `DOMAIN,aet.spotify.com,REJECT,pre-matching` 在 DNS 阶段就返回空应答，连接不发起。
+- **MITM 只放开 spclient 系主机**：`spclient.wg.spotify.com`、`*spclient.spotify.com`、
+  `*-spclient.wg.spotify.com`。用 `*.spotify.com` 会连带解密 `api` / `login5` / `apresolve`
+  等无关域名，增加开销且可能影响其它功能；三个模式都要留，`*.wg` 与 `*-spclient.wg` 是不同标签深度。
 - **QUIC 必须拦且不能收窄**：`AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT-DROP`。
   写成 `DOMAIN-SUFFIX,spclient.spotify.com` 会因标签边界（`-` 不是 `.`）
   匹配不到 `guc3-spclient.spotify.com`，规则静默失效。
@@ -179,7 +186,8 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
      FetchMessageForPreview 下发全屏接管页与首页 Premium 横幅（「只需 US$0，即可体验 3 个月」
      即此类）。空 body 等于「没有消息」，已用 Map Local 直接回 0 字节，不跑脚本。
   2. `quicksilver/vN/messages`：老通道，桌面版与部分 iOS 版本仍用（SpotX 里称
-     in-app messaging modal）。`spotify-quicksilver-v1.js` 递归清空名为 `messages` 的数组，
+     in-app messaging modal）。`spotify-quicksilver-v1.js` 用 `TextDecoder` 解码 `Uint8Array`，
+     Surge 侧必须写 `engine=webview`；脚本递归清空名为 `messages` 的数组，
      找不到则放行；副作用是公告类 in-app 消息也一并清掉。响应真实结构未证实。
      判断通道是否命中看 logbook：脚本命中会有 `spotify-quicksilver` 的
      「脚本开始执行」记录，没有记录说明该次弹窗不是这个通道下发的。
