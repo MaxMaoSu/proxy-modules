@@ -141,6 +141,8 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
 - **QUIC 必须拦且不能收窄**：`AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT-DROP`。
   写成 `DOMAIN-SUFFIX,spclient.spotify.com` 会因标签边界（`-` 不是 `.`）
   匹配不到 `guc3-spclient.spotify.com`，规则静默失效。
+  这条规则覆盖不到音频 CDN（`scdn.co` / `akamaized.net` / `spotifycdn.com`），
+  它们不以 `spotify.com` 结尾，属已知边界；音频 CDN 本来也不在 MITM 范围内。
 - **接口**：9.1.98 起不走 `bootstrap`/`customize`，账号属性在
   `nebula/v1/configuration/attributes`。桌面版同样请求这个接口，因此同一份覆写两端通用。
 - **proto 脚本 timeout 给 30 秒**：406KB 内嵌 protobuf schema，默认 10 秒跑不完，
@@ -163,7 +165,9 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
 - **`casita/v1/home` 只有 iPhone 请求**：桌面版全量探测从未请求；
   iPhone 首页走 `casita/v1/home/default`，响应 87–93KB protobuf，
   section 标识形如 `spotify:section:<id>|<kind>`（实测 31 个 section，
-  kind 有 `shortcuts`、`musicfeed-*` 等）。
+  kind 有 `shortcuts`、`musicfeed-*` 等）。`spotify-home-v1.js` 清掉 `|brand-ad` 类 section。
+  脚本是否生效看 `~/Library/Application Support/Stash/Core/script-logs/spotify-home.log`：
+  `removed=` 计数大于 0 表示命中并改写，出现 `error` 行表示解析失败、响应原样放行。
 - **iPhone 端脚本缓存**：`provider update` 对手机控制器返回 404 且不刷新；
   改脚本内容要**换文件名**（`xxx-v2.js`）并同步 iCloud，再让手机重载覆写。
 - **广告拦截分两层**：response 阶段（`spotify-adclean-v1.js`，仍需脚本）清空
@@ -180,6 +184,9 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   `{"pod":{"stream":[{"clickthrough":"https://adclick.g.doubleclick.net/..."}]}}`，
   即音频/视频广告 pod。脚本在解析失败时直接回 `{"pod":{"stream":[]}}`。
 - **`max-size: 0` 不要当"不限"**：5.0 实测大响应仍被截断在 64KB，一律写显式字节数（16MB）。
+- **脚本 pattern 保留尾部可选路径与查询串**：结尾统一写 `(?:/[^?]*)?(?:\?.*)?$`，
+  别把 `$` 卡死在 `/browse`、`/home` 这类路径前缀上。带子路径或参数的请求匹配不到时，
+  脚本不执行也不报错，只能从 logbook 无记录反推。
 - **全屏推广弹窗有两个通道**：
   1. `pendragon/…/FetchMessage`：9.1.x 起 CMP（ClientMessagingPlatform）改用
      `com.spotify.pendragon.v1.ClientMessageService` 的 FetchMessage / FetchMessageList /
@@ -193,7 +200,7 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
      「脚本开始执行」记录，没有记录说明该次弹窗不是这个通道下发的。
 - **推广与展示广告端点**（均用 Map Local 直接合成，不跑脚本）：
   `premium-marketing/upsellOffer` 回 `{}`；`dac/view/v1/`（展示广告容器，
-  搜索页/首页卡片）与 `ad-on-app-open`（开屏）回 0 字节。
+  搜索页与首页的 Cartier / Ross 一类卡片）与 `ad-on-app-open`（开屏）回 0 字节。
   `premium-marketing/upsellOffer` 是推广报价数据，回 `{}` 会连带隐藏 Premium 页的升级卡片；
   这是与 EeveeSpotify 基准一致的取舍：目标是消除推广面，需要订阅时走网页端。
   `trials-facade/start-trial` **不拦**：它只响应用户主动点「开始试用」，
