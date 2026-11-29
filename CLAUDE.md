@@ -303,15 +303,23 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
 - **搜索页推广位走 `body-rewrite`**：banner_list 清 `data`、hot_list 清 `data.items`、
   hint 清 `data.hint_words`、trending 一次清 `data.queries` 与 `data.hint_word`。
   `response-json-replace` 只在当前值不是 false/null 时替换，路径缺失不动，与原脚本一致。
-- **主脚本**：RedPaper_remove_ads.js，镜像在 `Repcz/Tool`，锁 commit SHA。
+- **参考基准**：模块来自 `QingRex/LoonKissSurge` 的 `Surge/小红书去广告.sgmodule`
+  （2026-02-22 版），脚本镜像在 `Repcz/Tool`。每次改这个模块前先拉两个仓库的最新版本比对。
+- **主脚本**：RedPaper_remove_ads.js，锁 commit SHA
+  （2026-11-29 核对 `1602613567`，与旧 pin 的脚本内容逐字节相同）。
   匹配 12 组端点，覆盖信息流广告、开屏、详情页小部件、图片/视频/实况照片水印。
+  脚本只用到 `$persistentStore`，没有 WebAPI，12 条匹配统一 `engine: jsc` 降低调用延迟；
+  每条显式 `max-size: 4194304`，超限由 Stash 跳过脚本、原样放行。
   MITM 要放开 `ci` / `so` 两个非常用子域，否则 mock 与搜索脚本不触发。
-- **QUIC 必须拦**：`AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT-DROP`。
+- **QUIC 必须拦，策略用 `REJECT`**：`AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT`。
+  `REJECT-DROP` 静默丢包会让客户端等超时再回退 TCP，`REJECT` 立即失败、回退更快，
+  与上游模块一致。
 - **效果判据**：搜索页无「猜你想搜」和 banner；开屏不出现广告图；保存图片无水印。
 - **图标**：simpleicons 的 `xiaohongshu`（红色 #FF2442 字标）。
 
 ## 第三方脚本
 
+- Repcz/Tool 的 `RedPaper_remove_ads.js`（小红书，锁 SHA）
 - Reukix/ukix 的 `Spotify-{proto,home,search,scroll}.js`
 - app2smile/rules 的 `spotify-json.js`
 

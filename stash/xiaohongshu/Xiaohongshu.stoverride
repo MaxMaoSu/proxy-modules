@@ -6,12 +6,12 @@ desc: 过滤信息流推广与开屏广告，移除图片、视频水印
 icon: 'https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/xiaohongshu/xiaohongshu-icon.png'
 author: MaxMaoSu
 category: 去广告
-version: 1.1.0
-date: 2026-11-17
+version: 1.2.0
+date: 2026-11-29
 openUrl: 'https://www.xiaohongshu.com/'
 
 rules:
-  - AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT-DROP
+  - AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT
 
 http:
   mitm:
@@ -37,64 +37,88 @@ http:
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/system\/service\/ui\/config\?'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v1\/system_service\/config\?'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v2\/system_service\/splash_config'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v2\/(?:note\/widgets|user\/followings\/followfeed)'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v4\/followfeed\?'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/v5\/recommend\/user\/follow_recommend\?'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/(?:v1\/interaction\/comment\/video\/download|v5\/note\/comment\/list)'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/edith\.xiaohongshu\.com\/api\/sns\/(?:v2\/note\/feed|v3\/note\/videofeed)'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/(?:edith|rec)\.xiaohongshu\.com\/api\/sns\/v6\/homefeed\?'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/(?:edith|so)\.xiaohongshu\.com\/api\/sns\/v10\/search\/notes\?'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/(?:edith|rec|www)\.xiaohongshu\.com\/api\/sns\/(?:v4\/note\/videofeed|v10\/note\/video\/save)'
       name: redpaper
       type: response
       require-body: true
+      max-size: 4194304
+      engine: jsc
       timeout: 15
 
 script-providers:
   redpaper:
-    url: https://raw.githubusercontent.com/Repcz/Tool/dab2af5b1c4846332fb99cea0586e8ec7a5a2068/Loon/Script/RedPaper/RedPaper_remove_ads.js
+    url: https://raw.githubusercontent.com/Repcz/Tool/1602613567f3a718cf369565560463786a30c75c/Loon/Script/RedPaper/RedPaper_remove_ads.js
     interval: 86400
