@@ -218,9 +218,12 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   `{"pod":{"stream":[{"clickthrough":"https://adclick.g.doubleclick.net/..."}]}}`，
   即音频/视频广告 pod。脚本在解析失败时直接回 `{"pod":{"stream":[]}}`。
 - **`max-size: 0` 不要当"不限"**：5.0 实测大响应仍被截断在 64KB，一律写显式字节数（16MB）。
-- **脚本 pattern 保留尾部可选路径与查询串**：结尾统一写 `(?:/[^?]*)?(?:\?.*)?$`，
-  别把 `$` 卡死在 `/browse`、`/home` 这类路径前缀上。带子路径或参数的请求匹配不到时，
-  脚本不执行也不报错，只能从 logbook 无记录反推。
+- **脚本 pattern 保留尾部可选路径与查询串**：结尾统一写 `[^?]*(?:\?.*)?$`，
+  别把 `$` 卡死在 `/browse`、`/home` 这类路径前缀上。带子路径、冒号段或参数的请求
+  匹配不到时，脚本不执行也不报错，只能从 logbook 无记录反推。
+  实例：`scrollsita` 的路径是 `/scrollsita/v1/scroll/spotify:track:<id>`，
+  `scroll/spotify(?:/[^?]*)?` 匹配不到（冒号不是斜杠），必须写 `scroll/spotify[^?]*`；
+  2026-11-29 实测旧写法让播放页广告一直存在。
 - **全屏推广弹窗有两个通道**：
   1. `pendragon/…/FetchMessage`：9.1.x 起 CMP（ClientMessagingPlatform）改用
      `com.spotify.pendragon.v1.ClientMessageService` 的 FetchMessage / FetchMessageList /
