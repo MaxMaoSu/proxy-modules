@@ -249,8 +249,9 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   属链路级或客户端行为，不能归因于模块。QUIC 规则用 `REJECT-DROP` 是否加剧该现象**未证实**：
   实测 `dump recent` 里没有 Spotify 的 QUIC 记录，规则处于不触发状态。复现时按时间窗查
   `connect-state` 的 notes 再判断。
-- **实现基准**：改 Spotify 模块前先看 `SpotX-Official/SpotX` 与
-  `SideloadLabs/EeveeSpotifyReincarnated` 的最新实现，接口、路径、字段名以它们为准。
+- **实现基准**：**每次**更新 Spotify 模块前都先看 `SpotX-Official/SpotX` 与
+  `SideloadLabs/EeveeSpotifyReincarnated` 的最新实现（不是只在加新功能时看），
+  接口、路径、字段名以它们为准；参考实现拦截而本模块不做的，必须在本文件写明原因。
 - **pathfinder 方案不适用当前桌面版**：SpotX 靠拦截 `api-partner.spotify.com/pathfinder`
   删首页 ad-like section。实测本机桌面版点击首页不产生新的 pathfinder 请求
   （日志只有 `home=-1 content=-1` 的其它查询），该脚本永远不会命中，
