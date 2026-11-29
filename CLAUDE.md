@@ -263,9 +263,14 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   属链路级或客户端行为，不能归因于模块。QUIC 规则用 `REJECT-DROP` 是否加剧该现象**未证实**：
   实测 `dump recent` 里没有 Spotify 的 QUIC 记录，规则处于不触发状态。复现时按时间窗查
   `connect-state` 的 notes 再判断。
-- **实现基准**：**每次**更新 Spotify 模块前都先看 `SpotX-Official/SpotX` 与
-  `SideloadLabs/EeveeSpotifyReincarnated` 的最新实现（不是只在加新功能时看），
+- **实现基准**：**每次**更新 Spotify 模块前都先拉取 `SpotX-Official/SpotX` 与
+  `SideloadLabs/EeveeSpotifyReincarnated` 的**最新版本**（不是只看旧副本，也不只在加新功能时看），
   接口、路径、字段名以它们为准；参考实现拦截而本模块不做的，必须在本文件写明原因。
+  拉取方式：`gh api repos/<repo>/commits?per_page=1` 取 HEAD，文件用 `contents/<path>?ref=<默认分支>`
+  读取（EeveeSpotify 默认分支是 `Master`，不是 `main`）。
+  2026-11-29 核对：EeveeSpotify HEAD `56043a4d`（`BrowsitaSectionStripper.swift` 2026-09-20、
+  `SpotifyResponsePatcher.swift` 2026-11-25、`URL+Extension.swift` 2026-11-17）；
+  SpotX HEAD `a0900819`（1.3.12），其 `block_slots` 是二进制补丁，代理方案无对应项。
 - **pathfinder 方案不适用当前桌面版**：SpotX 靠拦截 `api-partner.spotify.com/pathfinder`
   删首页 ad-like section。实测本机桌面版点击首页不产生新的 pathfinder 请求
   （日志只有 `home=-1 content=-1` 的其它查询），该脚本永远不会命中，
