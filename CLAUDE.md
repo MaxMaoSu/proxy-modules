@@ -171,7 +171,8 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   kind 有 `shortcuts`、`musicfeed-*` 等）。首页与其他信息流统一交给
   `spotify-feed-v3.js`：按标记而非单一 `|brand-ad` 后缀删 section，JSON 形态退化为按节点删。
   `casita/v1/feeds`（扁平 tab 列表）跳过不处理。
-  脚本是否生效看 `spotify-feed-home` 的 console 输出 `dropped=`；Stash 日志在
+  脚本是否生效看 `spotify-feed-home` 的 console 输出：`no markers, skip` 表示没有广告标记、
+  正常放行；`dropped=` 大于 0 表示命中并改写；Stash 日志在
   `~/Library/Application Support/Stash/Core/script-logs/spotify-feed-home.log`。
 - **iPhone 端脚本缓存**：`provider update` 对手机控制器返回 404 且不刷新；
   改脚本内容要**换文件名**（`xxx-v2.js`）并同步 iCloud，再让手机重载覆写。
@@ -202,7 +203,8 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
     `leavebehind`、`spotify:ad:`、`premium-upsell` 等）的 section 整段删除，其余字节原样保留；
     同一字段号出现多次时按兄弟节点单独删，单例字段递归下探。它替代 Reukix 的
     Spotify-search / Spotify-scroll——原脚本只改第一个广告字段的 tag 号且只扫前 666 字节，
-    位置一变就失效。判据看 `spotify-feed` 的 console 输出 `dropped=` 是否大于 0。
+    位置一变就失效。判据看 `spotify-feed` 的 console 输出：`no markers, skip` 为正常放行，
+    `dropped=` 大于 0 为命中改写。
     与上游刻意的三处差异（审查后修正）：强标记单独命中即删，`advertisement` / `sponsored` /
     `promoted` / `marquee` 这类普通词要同段出现两个不同词；启发式里的「表面标记」只保留
     banner / card / popup / sheet / interstitial，去掉与意图词重合的 promo；顶层字段不做
