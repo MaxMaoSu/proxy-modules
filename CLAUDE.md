@@ -179,6 +179,40 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   protobuf 给 `{}` 会让客户端解码抛异常。两层 match 尽量不重叠；有意重叠时以 Map Local 为准。
   adclean 保留脚本是因为它要按 `pod` 下任意键名清数组、还要兼容根数组与 `messages`，
   jq 写起来更脆。
+- **屏幕广告与信息流广告按 EeveeSpotify 补齐**（2026-11-29）：参考实现是
+  `SideloadLabs/EeveeSpotifyReincarnated` 的 `Premium/Helpers/SpotifyResponsePatcher.swift`
+  与 `BrowsitaSectionStripper.swift`。
+  - 请求阶段：spclient 上除已有的 `dac/view/v1/`、`ads/vN/ads`、`ad-logic/*` 外，
+    新增 `/esperanto/`（路径含 `ad` 或 `slot`）、`/ad-slot/`、`/ad-inventory/`、`/ad-card/`、
+    `/native-ad/`、`/display-ad/`、`/search-ad/`、`/home-ad/`、`/home-ads/`、`/search-ads/`、
+    `/marquee/`、`/leavebehind`、`/leave-behind`、`/sponsored/`、`/sponsored-content/`、
+    `/sponsored-ad/`、`/sponsored-shelf/`、`/sponsored-row/`、`/sponsored-item/`、`/promoted/`、`/upsell/`、
+    `/upsell-banner`、`/upsell-card`、
+    `/premium-upsell`、`/billboard/`、`/banner/`、`/marketing/`、`/campaign/`、`/interstitial/`、
+    `/overlay/`、`/popup/`、`/fullbleed/`、`/leaderboard/`、`/merchandising/`、`/ad-item/`、
+    `/ad-row/`、`/ad-shelf/`，一律回 0 字节；`adeventtracker.spotify.com` 与 `aet.spotify.com`
+    同样 `REJECT,pre-matching`。
+  - 响应阶段：`shared/spotify/spotify-feed-v1.js` 按 wire 格式遍历 `scrollsita` / `browsita`
+    响应，命中广告标记（`aet.spotify.com`、`brand-ad`、`sponsored`、`marquee`、`advertisement`、
+    `leavebehind`、`spotify:ad:`、`premium-upsell` 等）的 section 整段删除，其余字节原样保留；
+    同一字段号出现多次时按兄弟节点单独删，单例字段递归下探。它替代 Reukix 的
+    Spotify-search / Spotify-scroll——原脚本只改第一个广告字段的 tag 号且只扫前 666 字节，
+    位置一变就失效。判据看 `spotify-feed` 的 console 输出 `dropped=` 是否大于 0。
+    与上游刻意的三处差异（审查后修正）：强标记单独命中即删，`advertisement` / `sponsored` /
+    `promoted` / `marquee` 这类普通词要同段出现两个不同词；启发式里的「表面标记」只保留
+    banner / card / popup / sheet / interstitial，去掉与意图词重合的 promo；顶层字段不做
+    整段删除，容器解析失败时保持响应原样，避免整页空白。
+  - EeveeSpotify 对 `trials-facade/start-trial` 也做了拦截，本模块不跟随：拦截会破坏
+    用户主动开始试用的正常流程。
+- **正在播放页底部卡片不一定走 `ads/v3/ads`**：iPhone 9.2.2 抓包复现时只看到
+  `ad-logic/prefetch` 与 `guc3-dealer.g2.spotify.com`，没有 `slots=marquee`；
+  EeveeSpotify 的注释说明这类卡片来自滚动流的 `spotify.scrollsita.v1.EmbeddedAd` /
+  `ImageBrandAd`，所以过滤要落在 `scrollsita` 响应上。
+- **dealer 域名不能整域封**：`*-dealer.g2.spotify.com`、`dealer.spotify.com`、
+  `dealer-wg.spotify.com`、`gew1-dealer.spotify.com` 属同一族，但它是实时消息与 Connect
+  通道；`spotify-adblock` 把它列在必须放行的 MITM 白名单（注释写明搜索依赖
+  `gue1-dealer.g2`），`Stopify` 把它描述为 Connect 的状态推送通道。
+  临时整域 `REJECT` 能让部分广告消失，但会波及 Connect 与搜索，已撤回，不要写进模块。
 - **`ad-logic/prefetch` 固定超过 64KB 且不可解析**：实测 `len=65532~65536`，
   `max-size` 设到 16MB 也一样被截断，完整 JSON 永远拿不到；头部形如
   `{"pod":{"stream":[{"clickthrough":"https://adclick.g.doubleclick.net/..."}]}}`，

@@ -178,8 +178,8 @@ http-response ^https://example\.com/path$  header-replace  Content-Type applicat
 
 接入后按三层各确认一次：
 
-1. **模块加载完整**：`module show` 的各段行数与文件一致（Spotify 模块当前为 Rule 2、
-   MITM 1、Map Local 6、Header Rewrite 2、Script 7）。行数偏少说明模块被截断或装的是旧版。
+1. **模块加载完整**：`module show` 的各段行数与文件一致（Spotify 模块当前为 Rule 3、
+   MITM 1、Map Local 7、Header Rewrite 2、Script 7）。行数偏少说明模块被截断或装的是旧版。
 2. **MITM 生效**：请求 notes 出现 `Enable MITM due to MITM hostname settings entry`。
 3. **行为命中**：
    - `[Map Local]`：请求备注为 `Map local rule matched`，响应头里 `content-length` 等于配置的字节数。

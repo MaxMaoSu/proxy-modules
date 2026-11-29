@@ -7,13 +7,14 @@ icon: 'https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spot
 author: MaxMaoSu
 category: 去广告
 homepage: 'https://github.com/MaxMaoSu/proxy-modules'
-version: 1.3.2
-date: 2026-11-21
+version: 1.4.0
+date: 2026-11-29
 openUrl: 'https://open.spotify.com/'
 
 rules:
   - AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT-DROP
   - DOMAIN,aet.spotify.com,REJECT,pre-matching
+  - DOMAIN,adeventtracker.spotify.com,REJECT,pre-matching
 
 http:
   mitm:
@@ -27,6 +28,7 @@ http:
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/premium-marketing\/upsellOffer - reject-dict'
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/dac\/view\/v1\/ - reject-200'
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/ad-on-app-open - reject-200'
+    - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:esperanto\/[^?]*(?:ad|slot)|ad-slot\/|ad-inventory\/|ad-card\/|native-ad\/|display-ad\/|search-ad\/|home-ad\/|home-ads\/|search-ads\/|marquee\/|leavebehind|leave-behind|sponsored\/|sponsored-content\/|sponsored-ad\/|sponsored-shelf\/|sponsored-row\/|sponsored-item\/|promoted\/|upsell\/|upsell-banner|upsell-card|premium-upsell|referrals\/upsell|upgrade-component\/|billboard\/|banner\/|marketing\/|campaign\/|interstitial\/|overlay\/|popup\/|pop-up\/|fullbleed\/|leaderboard\/|merchandising\/|ad-item\/|ad-row\/|ad-shelf\/) - reject-200'
   header-rewrite:
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:nebula\/v1\/configuration\/attributes|bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|casita\/v[0-9]+\/home(?:\/[^?]*)?)\/?(?:\?.*)?$ request-del If-None-Match'
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:nebula\/v1\/configuration\/attributes|bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|casita\/v[0-9]+\/home(?:\/[^?]*)?)\/?(?:\?.*)?$ request-del If-Modified-Since'
@@ -53,16 +55,18 @@ http:
       max-size: 16777216
       timeout: 5
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/browsita\/v[0-9]+\/browse(?:\/[^?]*)?(?:\?.*)?$'
-      name: spotify-search
+      name: spotify-feed-browse
       type: response
       require-body: true
       binary-mode: true
+      max-size: 16777216
       timeout: 10
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/scrollsita\/v[0-9]+\/scroll\/spotify(?:\/[^?]*)?(?:\?.*)?$'
-      name: spotify-scroll
+      name: spotify-feed-scroll
       type: response
       require-body: true
       binary-mode: true
+      max-size: 16777216
       timeout: 10
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|nebula\/v1\/configuration\/attributes)\/?(?:\?.*)?$'
       name: spotify-proto
@@ -80,11 +84,11 @@ script-providers:
   spotify-home:
     url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-home-v1.js
     interval: 86400
-  spotify-search:
-    url: https://raw.githubusercontent.com/Reukix/ukix/406b5f63dd461d551f1b03098d374bae5c7b1296/js/Spotify-search.js
+  spotify-feed-browse:
+    url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-feed-v1.js
     interval: 86400
-  spotify-scroll:
-    url: https://raw.githubusercontent.com/Reukix/ukix/406b5f63dd461d551f1b03098d374bae5c7b1296/js/Spotify-scroll.js
+  spotify-feed-scroll:
+    url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-feed-v1.js
     interval: 86400
   spotify-proto:
     url: https://raw.githubusercontent.com/Reukix/ukix/406b5f63dd461d551f1b03098d374bae5c7b1296/js/Spotify-proto.js
