@@ -9,7 +9,7 @@
 // browsita 先按外层容器切 section，布局不符时退回逐字段处理。
 
 (() => {
-  const TAG = "spotify-feed v2";
+  const TAG = "spotify-feed v3";
 
   // 强标记单独命中即可判定为广告；弱标记是普通英文词（歌单名里可能出现
   // "promoted picks"），必须同段出现两个不同弱标记才判定，避免误删正常内容。
@@ -204,6 +204,48 @@
       if (contains(bytes, start, end, marker)) out.push(marker);
     }
     return out;
+  }
+
+  // 整包预判：没有任何广告标记时直接放行，不解析。
+  // 首页 87–93KB、嵌套深，逐字段判决在 JSC 下要 1 秒；这里用原生字符串查找，
+  // 十几次 indexOf 即可判断，正常响应几乎零成本。
+  function lowerText(bytes) {
+    let out = "";
+    const chunk = [];
+    for (let i = 0; i < bytes.length; i++) {
+      let c = bytes[i];
+      if (c >= 0x41 && c <= 0x5a) c += 0x20;
+      chunk.push(c);
+      if (chunk.length >= 4096) {
+        out += String.fromCharCode.apply(null, chunk);
+        chunk.length = 0;
+      }
+    }
+    if (chunk.length) out += String.fromCharCode.apply(null, chunk);
+    return out;
+  }
+
+  function mayContainAd(text) {
+    for (const m of STRONG) {
+      if (text.indexOf(m) >= 0) return true;
+    }
+    let weak = 0;
+    for (const m of WEAK) {
+      if (text.indexOf(m) >= 0) weak++;
+    }
+    if (weak >= 2) return true;
+    let intent = false;
+    for (const m of INTENT) {
+      if (text.indexOf(m) >= 0) {
+        intent = true;
+        break;
+      }
+    }
+    if (!intent) return false;
+    for (const m of SURFACE) {
+      if (text.indexOf(m) >= 0) return true;
+    }
+    return false;
   }
 
   // 返回 null 表示保留；否则返回命中的标记，表示该段是广告。
@@ -428,24 +470,28 @@
     } else {
       const bytes = toBytes($response.body);
       const state = { dropped: 0, marks: new Set() };
-      if (looksJson(bytes)) {
-        const data = JSON.parse(utf8Decode(bytes));
-        pruneJson(data, state);
-        if (state.dropped && !emptyJson(data)) result = utf8Encode(JSON.stringify(data));
-        if (state.dropped && !result) state.marks.add("empty->passthrough");
-      } else if (url.indexOf("/scrollsita/") >= 0) {
-        result = dropAdFields(bytes, 0, bytes.length, 0, state);
+      if (!mayContainAd(lowerText(bytes))) {
+        note = "len=" + bytes.length + " no markers, skip";
       } else {
-        result = stripContainer(bytes, state) || dropAdFields(bytes, 0, bytes.length, 0, state);
+        if (looksJson(bytes)) {
+          const data = JSON.parse(utf8Decode(bytes));
+          pruneJson(data, state);
+          if (state.dropped && !emptyJson(data)) result = utf8Encode(JSON.stringify(data));
+          if (state.dropped && !result) state.marks.add("empty->passthrough");
+        } else if (url.indexOf("/scrollsita/") >= 0) {
+          result = dropAdFields(bytes, 0, bytes.length, 0, state);
+        } else {
+          result = stripContainer(bytes, state) || dropAdFields(bytes, 0, bytes.length, 0, state);
+        }
+        // 删完变成空响应说明整包被判成广告，真实信息流不会这样；宁可放行，
+        // 也不把页面清空。空容器 `0a00` 与空 JSON `[]` / `{}` 同样按空处理。
+        if (result && isEmptyPayload(result)) {
+          result = null;
+          state.marks.add("empty->passthrough");
+        }
+        note = "len=" + bytes.length + " dropped=" + state.dropped +
+          " marks=" + Array.from(state.marks).slice(0, 4).join(",");
       }
-      // 删完变成空响应说明整包被判成广告，真实信息流不会这样；宁可放行，
-      // 也不把页面清空。空容器 `0a00` 与空 JSON `[]` / `{}` 同样按空处理。
-      if (result && isEmptyPayload(result)) {
-        result = null;
-        state.marks.add("empty->passthrough");
-      }
-      note = "len=" + bytes.length + " dropped=" + state.dropped +
-        " marks=" + Array.from(state.marks).slice(0, 4).join(",");
     }
   } catch (e) {
     note = "error " + (e && e.message ? e.message : String(e));

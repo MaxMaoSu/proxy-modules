@@ -169,7 +169,7 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   iPhone 首页走 `casita/v1/home/default`，响应 87–93KB protobuf，
   section 标识形如 `spotify:section:<id>|<kind>`（实测 31 个 section，
   kind 有 `shortcuts`、`musicfeed-*` 等）。首页与其他信息流统一交给
-  `spotify-feed-v2.js`：按标记而非单一 `|brand-ad` 后缀删 section，JSON 形态退化为按节点删。
+  `spotify-feed-v3.js`：按标记而非单一 `|brand-ad` 后缀删 section，JSON 形态退化为按节点删。
   `casita/v1/feeds`（扁平 tab 列表）跳过不处理。
   脚本是否生效看 `spotify-feed-home` 的 console 输出 `dropped=`；Stash 日志在
   `~/Library/Application Support/Stash/Core/script-logs/spotify-feed-home.log`。
@@ -197,7 +197,7 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
     `/overlay/`、`/popup/`、`/fullbleed/`、`/leaderboard/`、`/merchandising/`、`/ad-item/`、
     `/ad-row/`、`/ad-shelf/`，一律回 0 字节；`adeventtracker.spotify.com` 与 `aet.spotify.com`
     同样 `REJECT,pre-matching`。
-  - 响应阶段：`shared/spotify/spotify-feed-v2.js` 按 wire 格式遍历 `scrollsita` / `browsita` /
+  - 响应阶段：`shared/spotify/spotify-feed-v3.js` 按 wire 格式遍历 `scrollsita` / `browsita` /
     `casita` 响应，命中广告标记（`aet.spotify.com`、`brand-ad`、`sponsored`、`marquee`、`advertisement`、
     `leavebehind`、`spotify:ad:`、`premium-upsell` 等）的 section 整段删除，其余字节原样保留；
     同一字段号出现多次时按兄弟节点单独删，单例字段递归下探。它替代 Reukix 的
@@ -213,6 +213,8 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
     `TextDecoder` / `TextEncoder` / `atob`，三条 feed 条目因此都写 `engine=jsc`、
     `max-size=4194304`。jsc 在扩展进程内执行，省掉 WebView 的进程间开销与三并发排队；
     4MB 是响应上限，超限时 Surge 跳过脚本、原样放行，不为异常大包做全量解析。
+    脚本先用原生 `indexOf` 对整包做一次标记预判，没有广告标记就直接放行、不解析
+    （83KB 无标记在 Node 下约 2.5ms）；加预判前 JSC 上首页响应实测约 1 秒。
     Stash 的引擎枚举是 `auto|webkit|jsc`（`webview` 只存在于 Surge）：Stash 侧
     feed 条目写 `jsc`，依赖 WebAPI 的 `adclean` / `quicksilver` / `proto` 写 `webkit`。删除后若整包变空——空 body、空容器 `0a00`、
     JSON `[]` / `{}`——脚本按原样放行并记 `empty->passthrough`，避免把页面清空。
