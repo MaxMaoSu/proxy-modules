@@ -63,6 +63,9 @@ Stash 的「更新」按钮有时拉不到新内容（本地文件 mtime 不变�
 Surge 的 `auto-quic-block` 默认开启（iOS 5.8+ / Mac 5.4+），命中 MITM 列表的 QUIC 连接会被自动阻断，
 所以 Surge 模块里不必再为 MITM 域名单独写 QUIC 拦截规则；Stash 没有这个能力，必须显式写规则。
 
+`[MITM]` 的 `hostname` 用 `%APPEND%`，只追加本模块的主机。`h2` / `block-quic` 这类键作用于整份配置，
+会连带影响其它模块的域名，本模块不写。
+
 Surge 6.12（Mac）已实机验证：模块启用、MITM 生效、脚本与 `[Map Local]` 均命中。
 Map Local 可用 `curl -x http://127.0.0.1:6152` 直接验证：被映射的 URL 返回 200 与配置的 body，
 未映射的照常透传（如 `quicksilver/v2/messages` 回 401）。
@@ -165,9 +168,11 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
 - **`casita/v1/home` 只有 iPhone 请求**：桌面版全量探测从未请求；
   iPhone 首页走 `casita/v1/home/default`，响应 87–93KB protobuf，
   section 标识形如 `spotify:section:<id>|<kind>`（实测 31 个 section，
-  kind 有 `shortcuts`、`musicfeed-*` 等）。`spotify-home-v1.js` 清掉 `|brand-ad` 类 section。
-  脚本是否生效看 `~/Library/Application Support/Stash/Core/script-logs/spotify-home.log`：
-  `removed=` 计数大于 0 表示命中并改写，出现 `error` 行表示解析失败、响应原样放行。
+  kind 有 `shortcuts`、`musicfeed-*` 等）。首页与其他信息流统一交给
+  `spotify-feed-v2.js`：按标记而非单一 `|brand-ad` 后缀删 section，JSON 形态退化为按节点删。
+  `casita/v1/feeds`（扁平 tab 列表）跳过不处理。
+  脚本是否生效看 `spotify-feed-home` 的 console 输出 `dropped=`；Stash 日志在
+  `~/Library/Application Support/Stash/Core/script-logs/spotify-feed-home.log`。
 - **iPhone 端脚本缓存**：`provider update` 对手机控制器返回 404 且不刷新；
   改脚本内容要**换文件名**（`xxx-v2.js`）并同步 iCloud，再让手机重载覆写。
 - **广告拦截分两层**：response 阶段（`spotify-adclean-v1.js`，仍需脚本）清空
@@ -192,8 +197,8 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
     `/overlay/`、`/popup/`、`/fullbleed/`、`/leaderboard/`、`/merchandising/`、`/ad-item/`、
     `/ad-row/`、`/ad-shelf/`，一律回 0 字节；`adeventtracker.spotify.com` 与 `aet.spotify.com`
     同样 `REJECT,pre-matching`。
-  - 响应阶段：`shared/spotify/spotify-feed-v1.js` 按 wire 格式遍历 `scrollsita` / `browsita`
-    响应，命中广告标记（`aet.spotify.com`、`brand-ad`、`sponsored`、`marquee`、`advertisement`、
+  - 响应阶段：`shared/spotify/spotify-feed-v2.js` 按 wire 格式遍历 `scrollsita` / `browsita` /
+    `casita` 响应，命中广告标记（`aet.spotify.com`、`brand-ad`、`sponsored`、`marquee`、`advertisement`、
     `leavebehind`、`spotify:ad:`、`premium-upsell` 等）的 section 整段删除，其余字节原样保留；
     同一字段号出现多次时按兄弟节点单独删，单例字段递归下探。它替代 Reukix 的
     Spotify-search / Spotify-scroll——原脚本只改第一个广告字段的 tag 号且只扫前 666 字节，
@@ -204,6 +209,13 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
     整段删除，容器解析失败时保持响应原样，避免整页空白。
   - EeveeSpotify 对 `trials-facade/start-trial` 也做了拦截，本模块不跟随：拦截会破坏
     用户主动开始试用的正常流程。
+  - **feed 脚本跑 jsc**：脚本自带 UTF-8 与 base64 编解码，不依赖
+    `TextDecoder` / `TextEncoder` / `atob`，三条 feed 条目因此都写 `engine=jsc`、
+    `max-size=4194304`。jsc 在扩展进程内执行，省掉 WebView 的进程间开销与三并发排队；
+    4MB 是响应上限，超限时 Surge 跳过脚本、原样放行，不为异常大包做全量解析。
+    Stash 的引擎枚举是 `auto|webkit|jsc`，同一份脚本在 Stash 覆写里写 `webkit`
+    （`webview` 只存在于 Surge）。删除后若整包变空——空 body、空容器 `0a00`、
+    JSON `[]` / `{}`——脚本按原样放行并记 `empty->passthrough`，避免把页面清空。
 - **正在播放页底部卡片不一定走 `ads/v3/ads`**：iPhone 9.2.2 抓包复现时只看到
   `ad-logic/prefetch` 与 `guc3-dealer.g2.spotify.com`，没有 `slots=marquee`；
   EeveeSpotify 的注释说明这类卡片来自滚动流的 `spotify.scrollsita.v1.EmbeddedAd` /
@@ -217,7 +229,9 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   `max-size` 设到 16MB 也一样被截断，完整 JSON 永远拿不到；头部形如
   `{"pod":{"stream":[{"clickthrough":"https://adclick.g.doubleclick.net/..."}]}}`，
   即音频/视频广告 pod。脚本在解析失败时直接回 `{"pod":{"stream":[]}}`。
-- **`max-size: 0` 不要当"不限"**：5.0 实测大响应仍被截断在 64KB，一律写显式字节数（16MB）。
+- **`max-size: 0` 不要当"不限"**：5.0 实测大响应仍被截断在 64KB，一律写显式字节数。
+  需要解析大响应（`ads`、`prefetch`、`proto`）给 16MB；feed 三条与 `quicksilver`
+  只处理百 KB 级响应，给 4MB 作上限。超限时 Surge 跳过脚本、原样放行，不做无界缓冲。
 - **脚本 pattern 保留尾部可选路径与查询串**：结尾统一写 `[^?]*(?:\?.*)?$`，
   别把 `$` 卡死在 `/browse`、`/home` 这类路径前缀上。带子路径、冒号段或参数的请求
   匹配不到时，脚本不执行也不报错，只能从 logbook 无记录反推。

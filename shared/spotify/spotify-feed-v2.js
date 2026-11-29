@@ -9,7 +9,7 @@
 // browsita 先按外层容器切 section，布局不符时退回逐字段处理。
 
 (() => {
-  const TAG = "spotify-feed v1";
+  const TAG = "spotify-feed v2";
 
   // 强标记单独命中即可判定为广告；弱标记是普通英文词（歌单名里可能出现
   // "promoted picks"），必须同段出现两个不同弱标记才判定，避免误删正常内容。
@@ -27,16 +27,93 @@
   const SURFACE = ["banner", "card", "popup", "pop-up", "sheet", "interstitial"];
   const KEEP = ["filter", "chip", "pillar", "browse:chips"];
 
+  // 不依赖 TextDecoder / TextEncoder / atob：脚本按 Surge 官方建议跑在 jsc，
+  // 这三个 WebAPI 在 JSC 环境里不保证存在，自带实现才能让引擎选 jsc。
+  function fromBase64(text) {
+    if (typeof atob === "function") {
+      const bin = atob(text);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    const map = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const clean = text.replace(/[^A-Za-z0-9+/]/g, "");
+    const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+    let o = 0;
+    for (let i = 0; i < clean.length; i += 4) {
+      const a = map.indexOf(clean[i]);
+      const b = map.indexOf(clean[i + 1]);
+      const c = map.indexOf(clean[i + 2]);
+      const d = map.indexOf(clean[i + 3]);
+      out[o++] = (a << 2) | (b >> 4);
+      if (c >= 0) out[o++] = ((b & 15) << 4) | (c >> 2);
+      if (d >= 0) out[o++] = ((c & 3) << 6) | d;
+    }
+    return out.subarray(0, o);
+  }
+
+  function utf8Decode(bytes) {
+    let out = "";
+    let chunk = [];
+    for (let i = 0; i < bytes.length; ) {
+      const b = bytes[i++];
+      let code = b;
+      if (b >= 0xc0 && b < 0xe0 && i < bytes.length) {
+        code = ((b & 0x1f) << 6) | (bytes[i++] & 0x3f);
+      } else if (b >= 0xe0 && b < 0xf0 && i + 1 < bytes.length) {
+        code = ((b & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+      } else if (b >= 0xf0 && i + 2 < bytes.length) {
+        code = ((b & 0x07) << 18) | ((bytes[i++] & 0x3f) << 12) |
+          ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+      }
+      if (code > 0xffff) {
+        code -= 0x10000;
+        chunk.push(0xd800 + (code >> 10), 0xdc00 + (code & 0x3ff));
+      } else {
+        chunk.push(code);
+      }
+      if (chunk.length >= 4096) {
+        out += String.fromCharCode.apply(null, chunk);
+        chunk = [];
+      }
+    }
+    if (chunk.length) out += String.fromCharCode.apply(null, chunk);
+    return out;
+  }
+
+  function utf8Encode(text) {
+    const out = [];
+    for (let i = 0; i < text.length; i++) {
+      let code = text.charCodeAt(i);
+      if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+        const low = text.charCodeAt(i + 1);
+        code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
+        i++;
+      }
+      if (code < 0x80) {
+        out.push(code);
+      } else if (code < 0x800) {
+        out.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+      } else if (code < 0x10000) {
+        out.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+      } else {
+        out.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 0x3f),
+          0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+      }
+    }
+    return new Uint8Array(out);
+  }
+
   function toBytes(body) {
     if (body === undefined || body === null) throw new Error("empty body");
     if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
     if (body instanceof ArrayBuffer) return new Uint8Array(body);
     if (Array.isArray(body)) return new Uint8Array(body);
     if (typeof body === "string") {
-      const bin = atob(body);
-      const out = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-      return out;
+      // 部分引擎把 JSON 响应按明文交出，base64 解出来会是乱码。
+      const head = body.replace(/^\s+/, "").charAt(0);
+      if (head === "{" || head === "[") return utf8Encode(body);
+      return fromBase64(body);
     }
     throw new Error("unsupported body type: " + typeof body);
   }
@@ -257,6 +334,69 @@
     return out;
   }
 
+  // ---- JSON 兜底 ---------------------------------------------------------
+  function looksJson(bytes) {
+    for (let i = 0; i < bytes.length && i < 16; i++) {
+      const c = bytes[i];
+      if (c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09) continue;
+      return c === 0x7b || c === 0x5b;
+    }
+    return false;
+  }
+
+  // 只看节点自身的字符串字段，不下探子对象：外层容器常把多个 section 包在同一个
+  // 数组项里，按子树判定会把整页当成广告删掉。
+  function ownIsAd(node) {
+    const text = [];
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (typeof value === "string") text.push(value.toLowerCase());
+    }
+    if (!text.length) return false;
+    const joined = text.join("\n");
+    for (const m of STRONG) {
+      if (joined.indexOf(m) >= 0) return true;
+    }
+    let weak = 0;
+    for (const m of WEAK) {
+      if (joined.indexOf(m) >= 0) weak++;
+    }
+    return weak >= 2;
+  }
+
+  function pruneJson(node, state) {
+    if (Array.isArray(node)) {
+      // 先处理子层，再判断本项；容器项即使含广告子节点也不会被整项删除。
+      for (let i = node.length - 1; i >= 0; i--) {
+        pruneJson(node[i], state);
+        const item = node[i];
+        if (item && typeof item === "object" && !Array.isArray(item) && ownIsAd(item)) {
+          node.splice(i, 1);
+          state.dropped++;
+          state.marks.add("json");
+        }
+      }
+      return;
+    }
+    if (node && typeof node === "object") {
+      for (const key of Object.keys(node)) pruneJson(node[key], state);
+    }
+  }
+
+  function emptyJson(node) {
+    if (Array.isArray(node)) return node.length === 0;
+    if (node && typeof node === "object") return Object.keys(node).length === 0;
+    return false;
+  }
+
+  function isEmptyPayload(bytes) {
+    if (!bytes || bytes.length === 0) return true;
+    if (bytes.length === 2 && bytes[0] === 0x0a && bytes[1] === 0x00) return true;
+    if (bytes.length === 2 && bytes[0] === 0x5b && bytes[1] === 0x5d) return true;
+    if (bytes.length === 2 && bytes[0] === 0x7b && bytes[1] === 0x7d) return true;
+    return false;
+  }
+
   let result = null;
   let note = "";
   try {
@@ -264,13 +404,26 @@
     const status = $response.status;
     if (status !== undefined && Number(status) !== 200) {
       note = "status " + status + ", passthrough";
+    } else if (url.indexOf("/casita/v1/feeds") >= 0) {
+      note = "feeds list, passthrough";
     } else {
       const bytes = toBytes($response.body);
       const state = { dropped: 0, marks: new Set() };
-      if (url.indexOf("/scrollsita/") >= 0) {
+      if (looksJson(bytes)) {
+        const data = JSON.parse(utf8Decode(bytes));
+        pruneJson(data, state);
+        if (state.dropped && !emptyJson(data)) result = utf8Encode(JSON.stringify(data));
+        if (state.dropped && !result) state.marks.add("empty->passthrough");
+      } else if (url.indexOf("/scrollsita/") >= 0) {
         result = dropAdFields(bytes, 0, bytes.length, 0, state);
       } else {
         result = stripContainer(bytes, state) || dropAdFields(bytes, 0, bytes.length, 0, state);
+      }
+      // 删完变成空响应说明整包被判成广告，真实信息流不会这样；宁可放行，
+      // 也不把页面清空。空容器 `0a00` 与空 JSON `[]` / `{}` 同样按空处理。
+      if (result && isEmptyPayload(result)) {
+        result = null;
+        state.marks.add("empty->passthrough");
       }
       note = "len=" + bytes.length + " dropped=" + state.dropped +
         " marks=" + Array.from(state.marks).slice(0, 4).join(",");

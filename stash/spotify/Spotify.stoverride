@@ -7,7 +7,7 @@ icon: 'https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spot
 author: MaxMaoSu
 category: 去广告
 homepage: 'https://github.com/MaxMaoSu/proxy-modules'
-version: 1.4.0
+version: 1.4.1
 date: 2026-11-29
 openUrl: 'https://open.spotify.com/'
 
@@ -34,11 +34,12 @@ http:
     - '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:nebula\/v1\/configuration\/attributes|bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|casita\/v[0-9]+\/home(?:\/[^?]*)?)\/?(?:\?.*)?$ request-del If-Modified-Since'
   script:
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/casita\/v[0-9]+\/home(?:\/[^?]*)?(?:\?.*)?$'
-      name: spotify-home
+      name: spotify-feed-home
       type: response
       require-body: true
       binary-mode: true
-      max-size: 16777216
+      max-size: 4194304
+      engine: jsc
       timeout: 15
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:ads\/v[0-9]+\/ads|ad-logic\/prefetch|pendragon)(?:\/[^?]*)?(?:\?.*)?$'
       name: spotify-adclean
@@ -46,27 +47,31 @@ http:
       require-body: true
       binary-mode: true
       max-size: 16777216
+      engine: webkit
       timeout: 10
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/quicksilver\/v[0-9]+\/messages'
       name: spotify-quicksilver
       type: response
       require-body: true
       binary-mode: true
-      max-size: 16777216
+      max-size: 4194304
+      engine: webkit
       timeout: 5
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/browsita\/v[0-9]+\/browse(?:\/[^?]*)?(?:\?.*)?$'
       name: spotify-feed-browse
       type: response
       require-body: true
       binary-mode: true
-      max-size: 16777216
+      max-size: 4194304
+      engine: jsc
       timeout: 10
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/scrollsita\/v[0-9]+\/scroll\/spotify[^?]*(?:\?.*)?$'
       name: spotify-feed-scroll
       type: response
       require-body: true
       binary-mode: true
-      max-size: 16777216
+      max-size: 4194304
+      engine: jsc
       timeout: 10
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize|nebula\/v1\/configuration\/attributes)\/?(?:\?.*)?$'
       name: spotify-proto
@@ -74,21 +79,23 @@ http:
       require-body: true
       binary-mode: true
       max-size: 16777216
+      engine: webkit
       timeout: 30
     - match: '^https:\/\/(?:[A-Za-z0-9-]+-)?spclient(?:\.wg)?\.spotify\.com(?::443)?\/(?:artistview\/v1\/artist|album-entity-view\/v2\/album)\/'
       name: spotify-json
       type: request
+      engine: jsc
       timeout: 10
 
 script-providers:
-  spotify-home:
-    url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-home-v1.js
+  spotify-feed-home:
+    url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-feed-v2.js
     interval: 86400
   spotify-feed-browse:
-    url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-feed-v1.js
+    url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-feed-v2.js
     interval: 86400
   spotify-feed-scroll:
-    url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-feed-v1.js
+    url: https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spotify/spotify-feed-v2.js
     interval: 86400
   spotify-proto:
     url: https://raw.githubusercontent.com/Reukix/ukix/406b5f63dd461d551f1b03098d374bae5c7b1296/js/Spotify-proto.js
