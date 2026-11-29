@@ -215,8 +215,10 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
     `TextDecoder` / `TextEncoder` / `atob`，三条 feed 条目因此都写 `engine=jsc`、
     `max-size=4194304`。jsc 在扩展进程内执行，省掉 WebView 的进程间开销与三并发排队；
     4MB 是响应上限，超限时 Surge 跳过脚本、原样放行，不为异常大包做全量解析。
-    脚本先用原生 `indexOf` 对整包做一次标记预判，没有广告标记就直接放行、不解析
-    （83KB 无标记在 Node 下约 2.5ms）；加预判前 JSC 上首页响应实测约 1 秒。
+    脚本先用原生 `indexOf` 对整包做一次标记预判，没有广告标记就直接放行、不解析。
+    2026-11-29 用真机抓到的 86KB 首页响应复算：JSC 关闭 JIT（近似设备环境）v3 约 8ms、
+    v2 约 130ms。设备日志里首页「脚本耗时约 900ms」不是脚本本身：同一请求总耗时 1.8s，
+    约一半在等服务器把 86KB 响应传完，Surge 把这段等待计入了脚本时长。
     Stash 的引擎枚举是 `auto|webkit|jsc`（`webview` 只存在于 Surge）：Stash 侧
     feed 条目写 `jsc`，依赖 WebAPI 的 `adclean` / `quicksilver` / `proto` 写 `webkit`。删除后若整包变空——空 body、空容器 `0a00`、
     JSON `[]` / `{}`——脚本按原样放行并记 `empty->passthrough`，避免把页面清空。
