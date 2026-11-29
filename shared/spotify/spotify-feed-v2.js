@@ -383,9 +383,28 @@
     }
   }
 
+  // 对象根下所有数组都被删空时，页面同样没有内容；宁可放行。
+  function allArraysEmpty(node, seen) {
+    if (Array.isArray(node)) {
+      seen.count++;
+      if (node.length) return false;
+      return true;
+    }
+    if (node && typeof node === "object") {
+      for (const key of Object.keys(node)) {
+        if (!allArraysEmpty(node[key], seen)) return false;
+      }
+    }
+    return true;
+  }
+
   function emptyJson(node) {
     if (Array.isArray(node)) return node.length === 0;
-    if (node && typeof node === "object") return Object.keys(node).length === 0;
+    if (node && typeof node === "object") {
+      if (Object.keys(node).length === 0) return true;
+      const seen = { count: 0 };
+      return allArraysEmpty(node, seen) && seen.count > 0;
+    }
     return false;
   }
 

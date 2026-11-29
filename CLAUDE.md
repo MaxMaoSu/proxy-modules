@@ -213,8 +213,8 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
     `TextDecoder` / `TextEncoder` / `atob`，三条 feed 条目因此都写 `engine=jsc`、
     `max-size=4194304`。jsc 在扩展进程内执行，省掉 WebView 的进程间开销与三并发排队；
     4MB 是响应上限，超限时 Surge 跳过脚本、原样放行，不为异常大包做全量解析。
-    Stash 的引擎枚举是 `auto|webkit|jsc`，同一份脚本在 Stash 覆写里写 `webkit`
-    （`webview` 只存在于 Surge）。删除后若整包变空——空 body、空容器 `0a00`、
+    Stash 的引擎枚举是 `auto|webkit|jsc`（`webview` 只存在于 Surge）：Stash 侧
+    feed 条目写 `jsc`，依赖 WebAPI 的 `adclean` / `quicksilver` / `proto` 写 `webkit`。删除后若整包变空——空 body、空容器 `0a00`、
     JSON `[]` / `{}`——脚本按原样放行并记 `empty->passthrough`，避免把页面清空。
 - **正在播放页底部卡片不一定走 `ads/v3/ads`**：iPhone 9.2.2 抓包复现时只看到
   `ad-logic/prefetch` 与 `guc3-dealer.g2.spotify.com`，没有 `slots=marquee`；
