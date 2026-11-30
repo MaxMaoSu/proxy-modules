@@ -7,7 +7,7 @@
 #!openUrl=https://open.spotify.com/
 
 [Rule]
-AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT-DROP
+AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT
 DOMAIN,aet.spotify.com,REJECT,pre-matching
 DOMAIN,adeventtracker.spotify.com,REJECT,pre-matching
 

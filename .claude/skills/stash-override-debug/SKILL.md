@@ -47,7 +47,8 @@ echo | openssl s_client -proxy 127.0.0.1:7890 -connect <host>:443 -servername <h
   `guc3-spclient.spotify.com`（已实测）。写 `*.example.com` 虽然也能覆盖，
   但会把同域所有子域一起解密——只解密真正需要改写的子域，别图省事。
 - **HTTP/3 绕过**：客户端用 QUIC 直连时完全不经 MITM，请求列表里都看不到。
-  加 `AND,((DOMAIN-SUFFIX,<注册域>),(PROTOCOL,QUIC)),REJECT-DROP` 强制回落 TCP。
+  加 `AND,((DOMAIN-SUFFIX,<注册域>),(PROTOCOL,QUIC)),REJECT` 强制回落 TCP
+  （`REJECT` 立即失败，回落快；`REJECT-DROP` 静默丢包，要等握手超时）。
   **必须写注册域**（如 `spotify.com`），不能收窄成 `spclient.spotify.com`——
   regional 主机是 `guc3-spclient.spotify.com`，`DOMAIN-SUFFIX` 要求标签边界
   （`-` 不算 `.`），收窄后规则静默失效，正是最危险的那类失败。

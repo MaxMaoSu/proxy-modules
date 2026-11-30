@@ -13,7 +13,7 @@ desc: 一句话说明
 icon: 'https://raw.githubusercontent.com/<user>/<repo>/main/shared/<模块>/<模块>.png'
 
 rules:
-  - AND,((DOMAIN-SUFFIX,example.com),(PROTOCOL,QUIC)),REJECT-DROP
+  - AND,((DOMAIN-SUFFIX,example.com),(PROTOCOL,QUIC)),REJECT
 
 http:
   mitm:
@@ -147,8 +147,10 @@ Stash 按 URL 缓存图标，换内容必须换文件名。
 
 1. **QUIC 绕过 MITM**。客户端走 HTTP/3 时完全不经解密，请求列表里连记录都没有。
    ```yaml
-   - AND,((DOMAIN-SUFFIX,<注册域>),(PROTOCOL,QUIC)),REJECT-DROP
+   - AND,((DOMAIN-SUFFIX,<注册域>),(PROTOCOL,QUIC)),REJECT
    ```
+   用 `REJECT`：立即拒绝，客户端快速回落 TCP（同一目标高频命中会自动升级为静默丢弃）；
+   `REJECT-DROP` 从一开始就静默丢包，要等握手超时。
    必须写注册域（`example.com`）。收窄成 `spclient.example.com` 会因标签边界
    （`-` 不是 `.`）匹配不到 `guc3-spclient.example.com`，规则静默失效。
 
