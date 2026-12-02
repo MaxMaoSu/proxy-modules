@@ -7,12 +7,14 @@ icon: 'https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/spot
 author: MaxMaoSu
 category: 去广告
 homepage: 'https://github.com/MaxMaoSu/proxy-modules'
-version: 1.4.2
-date: 2026-11-30
+version: 1.4.3
+date: 2026-12-02
 openUrl: 'https://open.spotify.com/'
 
 rules:
-  - AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,spclient.wg.spotify.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN-WILDCARD,*spclient.spotify.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN-WILDCARD,*-spclient.wg.spotify.com)),REJECT
   - DOMAIN,aet.spotify.com,REJECT,pre-matching
   - DOMAIN,adeventtracker.spotify.com,REJECT,pre-matching
 

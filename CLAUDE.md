@@ -145,11 +145,11 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   `*-spclient.wg.spotify.com`。用 `*.spotify.com` 会连带解密 `api` / `login5` / `apresolve`
   等无关域名，增加开销且可能影响其它功能；三个模式都要留，`*.wg` 与 `*-spclient.wg` 是不同标签深度。
 - **Surge 不写 QUIC 规则**：`auto-quic-block` 已阻断 MITM 主机的 QUIC，手写 `DOMAIN-SUFFIX,spotify.com` 粒度太粗。
-- **Stash 的 QUIC 规则必须写且不能收窄**：`AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT`。
-  写成 `DOMAIN-SUFFIX,spclient.spotify.com` 会因标签边界（`-` 不是 `.`）
-  匹配不到 `guc3-spclient.spotify.com`，规则静默失效。
-  这条规则覆盖不到音频 CDN（`scdn.co` / `akamaized.net` / `spotifycdn.com`），
-  它们不以 `spotify.com` 结尾，属已知边界；音频 CDN 本来也不在 MITM 范围内。
+- **Stash 的 QUIC 规则按 MITM 主机逐条写**：`AND,((PROTOCOL,QUIC),(DOMAIN,spclient.wg.spotify.com)),REJECT`，
+  另加 `DOMAIN-WILDCARD` 版 `*spclient.spotify.com`、`*-spclient.wg.spotify.com`，与 `[MITM]` 三项一一对应。
+  不用 `DOMAIN-SUFFIX,spotify.com`，它会把 `api` / `login5` / `apresolve` 等所有 Spotify 主机的 QUIC 一起拦。
+  `DOMAIN-SUFFIX,spclient.spotify.com` 也不能用：标签边界（`-` 不是 `.`）匹配不到 `guc3-spclient.spotify.com`。
+  音频 CDN（`scdn.co` / `akamaized.net` / `spotifycdn.com`）不在 MITM 范围，也不在这三条规则内。
 - **接口**：9.1.98 起不走 `bootstrap`/`customize`，账号属性在
   `nebula/v1/configuration/attributes`。桌面版同样请求这个接口，因此同一份覆写两端通用。
 - **proto 脚本 timeout 给 30 秒**：406KB 内嵌 protobuf schema，默认 10 秒跑不完，

@@ -13,7 +13,7 @@ desc: 一句话说明
 icon: 'https://raw.githubusercontent.com/<user>/<repo>/main/shared/<模块>/<模块>.png'
 
 rules:
-  - AND,((DOMAIN-SUFFIX,example.com),(PROTOCOL,QUIC)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN-WILDCARD,*spclient.example.com)),REJECT
 
 http:
   mitm:
@@ -147,12 +147,12 @@ Stash 按 URL 缓存图标，换内容必须换文件名。
 
 1. **QUIC 绕过 MITM**。客户端走 HTTP/3 时完全不经解密，请求列表里连记录都没有。
    ```yaml
-   - AND,((DOMAIN-SUFFIX,<注册域>),(PROTOCOL,QUIC)),REJECT
+   - AND,((PROTOCOL,QUIC),(DOMAIN-WILDCARD,*spclient.example.com)),REJECT
    ```
    用 `REJECT`：立即拒绝，客户端快速回落 TCP（同一目标高频命中会自动升级为静默丢弃）；
    `REJECT-DROP` 从一开始就静默丢包，要等握手超时。
-   必须写注册域（`example.com`）。收窄成 `spclient.example.com` 会因标签边界
-   （`-` 不是 `.`）匹配不到 `guc3-spclient.example.com`，规则静默失效。
+   按 `[MITM]` 的域名逐条写 `DOMAIN` / `DOMAIN-WILDCARD`，不要用 `DOMAIN-SUFFIX`：整域会拦掉同域所有主机；
+   收窄成 `DOMAIN-SUFFIX,spclient.example.com` 又会因标签边界（`-` 不是 `.`）匹配不到 `guc3-spclient.example.com`。
 
 2. **MITM 通配符按标签写**。`*spclient.example.com` 能匹配 `guc3-spclient.example.com`；
    `*.example.com` 会把同域所有子域一起解密，增加开销还可能影响别的功能——只列真正要改写的域名。

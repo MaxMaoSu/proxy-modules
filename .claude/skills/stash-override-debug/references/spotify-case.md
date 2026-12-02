@@ -24,7 +24,9 @@
 
 ```yaml
 rules:
-  - AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,spclient.wg.spotify.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN-WILDCARD,*spclient.spotify.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN-WILDCARD,*-spclient.wg.spotify.com)),REJECT
   - DOMAIN,aet.spotify.com,REJECT,pre-matching
 http:
   mitm:
