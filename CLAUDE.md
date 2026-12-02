@@ -61,10 +61,9 @@ Stash 的「更新」按钮有时拉不到新内容（本地文件 mtime 不变�
 不需要复制。新增或修改脚本后两端同时生效。
 
 Surge 的 `auto-quic-block` 默认开启（iOS 5.8+ / Mac 5.4+），命中 MITM 列表的 QUIC 连接会被自动阻断，
-所以 Surge 模块不写 QUIC 拦截规则：手写 `DOMAIN-SUFFIX,spotify.com` 会把非 MITM 主机的 QUIC 一并拦，粒度太粗。
-Stash 没有这个能力，必须显式写规则。手写时策略用 `REJECT`：立即拒绝，客户端马上回落 TCP；`REJECT-DROP` 静默丢包，要等握手超时。
-Surge 对 UDP 回 ICMP Administratively Prohibited，manual 的 QUIC 逻辑规则示例也用 `REJECT`；
-Stash 文档只写「立即返回错误」，同一目标高频命中会自动升级为静默丢弃，首次仍能快速回落。
+所以 Surge 模块不写 QUIC 规则：手写 `DOMAIN-SUFFIX,<注册域>` 会把非 MITM 主机的 QUIC 一并拦，粒度太粗。
+Stash 没有这个能力，必须按 MITM 主机逐条写 `AND,((PROTOCOL,QUIC),(DOMAIN 或 DOMAIN-WILDCARD,<主机>)),REJECT`。
+手写策略见「拦截策略选择」。
 
 `[MITM]` 的 `hostname` 用 `%APPEND%`，只追加本模块的主机。`h2` / `block-quic` 这类键作用于整份配置，
 会连带影响其它模块的域名，本模块不写。
@@ -87,6 +86,14 @@ Mac 与 iPhone 共用 iCloud 目录
 在 Mac 上更新覆写文件后，iCloud 会自动同步到手机，**手机端不需要任何手动操作**
 （不用重新订阅、不用重装），只会弹一次「配置已更新」提示。
 新建的覆写首次仍需在 App 里启用，之后内容更新即自动生效。
+
+## 拦截策略选择
+
+- **Surge 与 Stash 的 `REJECT` 语义不同**：Surge 对 UDP 回 ICMP Administratively Prohibited，HTTP 可配错误页；Stash 文档只写「立即返回错误」，同一目标高频命中会自动升级为静默丢弃，包级回包未抓包验证。
+- **QUIC 拦截用 `REJECT`，不用 `REJECT-DROP`**：`REJECT` 立即失败，客户端马上回落 TCP；`REJECT-DROP` 静默丢包，要等 QUIC 握手超时。Surge 可用 `REJECT-NO-DROP` 禁止自动升级，代价是失去抑制重试风暴的保护，只在确有需要时用。
+- **`REJECT-TINYGIF` 只适合网页图片广告**：返回 1×1 透明 GIF，避免页面破图。API/JSON 接口不适用（客户端期待自己的数据格式）；未 MITM 的 HTTPS 连接注入不了 GIF，实际只会断连。与 `pre-matching` 组合时在 DNS/TCP SYN 阶段就结束，GIF 发不出去，等同 `REJECT`。
+- **广告、统计类域名优先加 `pre-matching`**：DNS 阶段回 No Record，连接不建立，比 TINYGIF 少一次 TLS/HTTP 往返。
+- **mihomo/Clash 的 `REJECT` 对 QUIC 不是立即拒绝**：`adapter/outbound/reject.go` 中 UDP 走 `nopPacketConn` 静默吞包、不发 ICMP，与 `REJECT-DROP` 相同（issue #3211，2026-09-14 创建，仍未关闭）；mihomo 没有 `REJECT-NO-DROP` 与 `REJECT-TINYGIF`。
 
 ## 脚本缓存
 
@@ -315,9 +322,10 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
   脚本只用到 `$persistentStore`，没有 WebAPI，12 条匹配统一 `engine: jsc` 降低调用延迟；
   每条显式 `max-size: 4194304`，超限由 Stash 跳过脚本、原样放行。
   MITM 要放开 `ci` / `so` 两个非常用子域，否则 mock 与搜索脚本不触发。
-- **QUIC 必须拦，策略用 `REJECT`**：`AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT`。
-  `REJECT-DROP` 静默丢包会让客户端等超时再回退 TCP，`REJECT` 立即失败、回退更快，
-  与上游模块一致。
+- **QUIC 按 MITM 主机收窄，策略用 `REJECT`**：MITM 只有 `ci` / `edith` / `rec` / `so` / `www` 五个主机，
+  QUIC 规则逐条写 `AND,((PROTOCOL,QUIC),(DOMAIN,<主机>)),REJECT`，与 MITM 清单对齐。
+  不用 `DOMAIN-SUFFIX,xiaohongshu.com`，会把非 MITM 主机的 QUIC 一起拦。
+  上游模块用整域写法；收窄只减少回落范围，脚本命中的端点都在这五个主机内。
 - **效果判据**：搜索页无「猜你想搜」和 banner；开屏不出现广告图；保存图片无水印。
 - **图标**：simpleicons 的 `xiaohongshu`（红色 #FF2442 字标）。
 

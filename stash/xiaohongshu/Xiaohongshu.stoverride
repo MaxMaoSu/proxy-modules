@@ -6,12 +6,16 @@ desc: 过滤信息流推广与开屏广告，移除图片、视频水印
 icon: 'https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/xiaohongshu/xiaohongshu-icon.png'
 author: MaxMaoSu
 category: 去广告
-version: 1.2.0
-date: 2026-11-29
+version: 1.2.1
+date: 2026-12-02
 openUrl: 'https://www.xiaohongshu.com/'
 
 rules:
-  - AND,((PROTOCOL,QUIC),(DOMAIN-SUFFIX,xiaohongshu.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,ci.xiaohongshu.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,edith.xiaohongshu.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,rec.xiaohongshu.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,so.xiaohongshu.com)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,www.xiaohongshu.com)),REJECT
 
 http:
   mitm:
