@@ -61,8 +61,8 @@ Stash 的「更新」按钮有时拉不到新内容（本地文件 mtime 不变�
 不需要复制。新增或修改脚本后两端同时生效。
 
 Surge 的 `auto-quic-block` 默认开启（iOS 5.8+ / Mac 5.4+），命中 MITM 列表的 QUIC 连接会被自动阻断，
-所以 Surge 模块里不必再为 MITM 域名单独写 QUIC 拦截规则；Stash 没有这个能力，必须显式写规则。
-手写时策略用 `REJECT`：立即拒绝，客户端马上回落 TCP；`REJECT-DROP` 静默丢包，要等握手超时。
+所以 Surge 模块不写 QUIC 拦截规则：手写 `DOMAIN-SUFFIX,spotify.com` 会把非 MITM 主机的 QUIC 一并拦，粒度太粗。
+Stash 没有这个能力，必须显式写规则。手写时策略用 `REJECT`：立即拒绝，客户端马上回落 TCP；`REJECT-DROP` 静默丢包，要等握手超时。
 Surge 对 UDP 回 ICMP Administratively Prohibited，manual 的 QUIC 逻辑规则示例也用 `REJECT`；
 Stash 文档只写「立即返回错误」，同一目标高频命中会自动升级为静默丢弃，首次仍能快速回落。
 
@@ -144,7 +144,8 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
 - **MITM 只放开 spclient 系主机**：`spclient.wg.spotify.com`、`*spclient.spotify.com`、
   `*-spclient.wg.spotify.com`。用 `*.spotify.com` 会连带解密 `api` / `login5` / `apresolve`
   等无关域名，增加开销且可能影响其它功能；三个模式都要留，`*.wg` 与 `*-spclient.wg` 是不同标签深度。
-- **QUIC 必须拦且不能收窄**：`AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT`。
+- **Surge 不写 QUIC 规则**：`auto-quic-block` 已阻断 MITM 主机的 QUIC，手写 `DOMAIN-SUFFIX,spotify.com` 粒度太粗。
+- **Stash 的 QUIC 规则必须写且不能收窄**：`AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT`。
   写成 `DOMAIN-SUFFIX,spclient.spotify.com` 会因标签边界（`-` 不是 `.`）
   匹配不到 `guc3-spclient.spotify.com`，规则静默失效。
   这条规则覆盖不到音频 CDN（`scdn.co` / `akamaized.net` / `spotifycdn.com`），
