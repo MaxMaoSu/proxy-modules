@@ -329,6 +329,22 @@ API 密钥在 `~/.claude/secrets/stash-iphone-controller`（600），
 - **效果判据**：搜索页无「猜你想搜」和 banner；开屏不出现广告图；保存图片无水印。
 - **图标**：simpleicons 的 `xiaohongshu`（红色 #FF2442 字标）。
 
+## Google 重定向专项
+
+替代 blackmatrix7 的 Redirect 模块，只保留 Google 中国站点重定向。
+
+- **只处理 6 个主机**：`g.cn`、`google.cn`、`www.g.cn`、`www.google.cn`、`ditu.google.cn`、`maps.google.cn`。
+  原 Redirect 模块带 62 条重定向、122 个 MITM 主机，其中 `jd.com` / `taobao.com` / `mi.com` /
+  `suning.com` / `yhd.com` / `you.163.com` 等整站域名被纳入 MITM，电商 App 做证书固定时会登录或支付异常，
+  且所有明文对这些站可见。本模块只解密切实要改写的 6 个主机。
+- **重定向保留路径与查询串**：`^https?://(www\.)?(g|google)\.cn([/?#].*)?$ → https://www.google.com$3 302`，
+  其它两条同理。原模块直接跳到根路径会丢掉 `?q=` 搜索参数。
+- **Surge 不写 QUIC 规则**，由 `auto-quic-block` 处理；Stash 按 6 个 MITM 主机逐条写 `AND,((PROTOCOL,QUIC),(DOMAIN,<主机>)),REJECT`。
+- **跳转目标在墙外**：`google.com` / `maps.google.com` 需要代理策略承接，否则白屏。这是重定向本身的语义，不是模块缺陷。
+- **图标**：官方 multicolor「G」，来源 Wikimedia 直接 SVG
+  （`https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg`，非 thumb 地址），
+  按 skill 的 `-density 2400` 流程转 512×512 透明 PNG。
+
 ## 第三方脚本
 
 - Repcz/Tool 的 `RedPaper_remove_ads.js`（小红书，锁 SHA）

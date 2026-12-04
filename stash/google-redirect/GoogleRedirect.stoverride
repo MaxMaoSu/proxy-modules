@@ -1,0 +1,30 @@
+#SUBSCRIBED https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/stash/google-redirect/GoogleRedirect.stoverride
+#!name = Google 重定向
+#!desc = 仅将 Google 中国站点（g.cn / google.cn / 地图）重定向到国际站，其余域名不处理
+name: Google 重定向
+desc: 仅将 Google 中国站点（g.cn / google.cn / 地图）重定向到国际站，其余域名不处理
+icon: 'https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/google-redirect/google-g.png'
+author: MaxMaoSu
+category: 重定向
+homepage: 'https://github.com/MaxMaoSu/proxy-modules'
+openUrl: 'https://www.google.com/'
+
+rules:
+  - AND,((PROTOCOL,QUIC),(DOMAIN,g.cn)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,google.cn)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,www.g.cn)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,www.google.cn)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,ditu.google.cn)),REJECT
+  - AND,((PROTOCOL,QUIC),(DOMAIN,maps.google.cn)),REJECT
+
+http:
+  mitm:
+    - 'g.cn'
+    - 'google.cn'
+    - 'www.g.cn'
+    - 'www.google.cn'
+    - 'ditu.google.cn'
+    - 'maps.google.cn'
+  url-rewrite:
+    - '^https?://(www\.)?(g|google)\.cn([/?#].*)?$ https://www.google.com${3} 302'
+    - '^https?://(ditu|maps)\.google\.cn([/?#].*)?$ https://maps.google.com${2} 302'

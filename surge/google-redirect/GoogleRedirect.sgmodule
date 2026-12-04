@@ -1,0 +1,14 @@
+#!name=Google 重定向
+#!desc=仅将 Google 中国站点（g.cn / google.cn / 地图）重定向到国际站，其余域名不处理
+#!category=重定向
+#!author=MaxMaoSu
+#!icon=https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/shared/google-redirect/google-g.png
+#!homepage=https://github.com/MaxMaoSu/proxy-modules
+#!openUrl=https://www.google.com/
+
+[URL Rewrite]
+"^https?://(www\.)?(g|google)\.cn([/?#].*)?$" https://www.google.com$3 302
+"^https?://(ditu|maps)\.google\.cn([/?#].*)?$" https://maps.google.com$2 302
+
+[MITM]
+hostname = %APPEND% g.cn, google.cn, www.g.cn, www.google.cn, ditu.google.cn, maps.google.cn

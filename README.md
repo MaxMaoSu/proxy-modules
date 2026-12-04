@@ -8,6 +8,7 @@
 |---|---|---|
 | Spotify 解锁 | `https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/stash/spotify/Spotify.stoverride` | `https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/surge/spotify/Spotify.sgmodule` |
 | 小红书去广告 | `https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/stash/xiaohongshu/Xiaohongshu.stoverride` | 无 |
+| Google 重定向 | `https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/stash/google-redirect/GoogleRedirect.stoverride` | `https://raw.githubusercontent.com/MaxMaoSu/proxy-modules/main/surge/google-redirect/GoogleRedirect.sgmodule` |
 
 ## 目录约定
 
